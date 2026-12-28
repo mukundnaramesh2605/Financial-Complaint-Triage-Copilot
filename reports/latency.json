@@ -2,7 +2,7 @@
   "endpoint": "/triage",
   "llm": "mock",
   "runs": 50,
-  "median_ms": 49,
-  "p95_ms": 63,
-  "max_ms": 69
+  "median_ms": 53,
+  "p95_ms": 67,
+  "max_ms": 82
 }

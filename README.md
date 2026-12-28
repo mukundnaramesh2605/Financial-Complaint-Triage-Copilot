@@ -360,6 +360,7 @@ All decisions are in [`reports/decision_log.md`](reports/decision_log.md).
 | `port is already allocated` or `address already in use` | Stop whatever uses port 8000 or 8501, then start again |
 | Sidebar says "API not reachable" | The API is still loading. Wait a little and click **Check again** |
 | `/health` says the model or index is not loaded | Check that the files sit directly in `models/`, not in `models/models/` |
+| `Input/output error` when loading the model (Mac) | Keep the project outside Desktop and Documents, for example in `~/projects`. Check free disk space, then restart Docker Desktop |
 | `Permission denied` on model files (Linux) | `chmod -R a+rX models` |
 | Sidebar still says `mock` after adding a key | Run `docker compose up -d --force-recreate` |
 | `libomp` error from LightGBM on a Mac | `brew install libomp` |
