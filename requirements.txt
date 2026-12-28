@@ -1,0 +1,7 @@
+# Local development: API + UI + notebooks + tests.
+-r requirements/api.txt
+-r requirements/ui.txt
+jupyterlab==4.7.0
+matplotlib==3.11.2
+pytest==9.2.0
+ruff==0.17.8

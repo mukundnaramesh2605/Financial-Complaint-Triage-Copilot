@@ -1,0 +1,3 @@
+# The UI only calls the API, so it needs no ML libraries.
+streamlit==1.69.0
+httpx==0.29.0

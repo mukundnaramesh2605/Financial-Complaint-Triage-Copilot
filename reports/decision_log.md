@@ -1,0 +1,12 @@
+# Decision log
+
+| Date | Decision | Reason | Trade-off or evidence |
+|---|---|---|---|
+| 2026-12-28 | Build mandatory Steps 1 to 9 first; cut SVM, LSTM, MLflow and drift check | Deadline is 2026-12-30 | Advanced and optional items in the brief |
+| 2026-12-28 | Retrieval index holds only cases from before the hold-out | Every evaluation query is newer than every result | The newest cases are not searchable |
+| 2026-12-28 | One feature function for training and the API | Prevents training and serving mismatch | None |
+| 2026-12-28 | `/draft` runs triage itself | Callers cannot pass in a fake brief or citations | Triage can run twice |
+| 2026-12-28 | Agents are plain Python state machines | Every line can be explained and tested | No framework features |
+| 2026-12-28 | Mock LLM by default, Groq for the demo | No local model to run; tests work offline | Daily rate limits; public complaint text goes to a third party |
+| 2026-12-28 | Python 3.12 everywhere (local venv and Docker) | Already installed on the dev machine; all pinned versions install and pass `check_env.py` | Replaces the earlier 3.11 plan |
+| 2026-12-28 | One OpenMP thread when LightGBM, torch and FAISS share a process on a Mac; training and embedding run separately | Their OpenMP libraries deadlocked | `check_env.py` hung before the change and passed after it on macOS 27.3.1 |
