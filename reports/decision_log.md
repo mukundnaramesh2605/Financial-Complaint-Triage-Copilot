@@ -37,3 +37,4 @@
 | 2026-12-28 | Moved both agents to LangGraph, and LLM calls to LangChain (replaces the plain Python agents) | Standard tools that other engineers know; retry and fallback paths are visible as a graph | Old and new agents gave identical results in 3,072 combinations of good, broken and failed LLM replies; costs three more dependencies |
 | 2026-12-28 | LangSmith tracing is switched off in code | It would send complaint text to another company | Our own trace is returned by the API |
 | 2026-12-28 | The release gate ignores agent results from the mock LLM | The mock always behaves, so its scores prove nothing about quality | Covered by a unit test |
+| 2026-12-28 | New reviewer rule: a reply must not describe another customer's case | Found by reading 20 real replies; the automatic checks had approved all of them | 2 of 20 replies did this, for example "[C1], where a resolution was provided"; section 1 scores in notebook 09 are from before the fix |

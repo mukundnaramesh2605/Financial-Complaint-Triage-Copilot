@@ -50,7 +50,8 @@ Rules:
 - Do not mention scores, priority or internal systems.
 - No links, email addresses or placeholders such as [Name].
 - You may refer to a similar past case with its reference, such as [C1].
-  Use only the allowed references and share no details about other people.
+  Use only the allowed references. Say only that a similar case was reviewed.
+  Never say what that case was about or how it ended.
 - Use {MIN_DRAFT_WORDS + 20} to {MAX_DRAFT_WORDS - 50} words of plain text."""
 
 SAFE_REPLY = (

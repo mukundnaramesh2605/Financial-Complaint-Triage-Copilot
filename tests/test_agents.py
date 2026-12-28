@@ -179,6 +179,9 @@ def test_score_and_priority_are_not_shown_to_the_draft_llm():
     ("Your relief probability is high.", "internal"),
     ("Visit www.bank.com for help.", "link"),
     ("Write to help@bank.com today.", "link"),
+    ("A similar issue was addressed in case [C1] involving a high APR.",
+     "another customer"),
+    ("See case [C1], where a resolution was provided.", "another customer"),
     ("See case [C2] too.", "not retrieved"),
     ("See case C9 too.", "not retrieved"),
     ("The $500 is under review.", "amount"),
@@ -193,6 +196,8 @@ def test_reviewer_catches(extra, problem):
     "", "You will receive a written reply.", "We noted the $35.00 fee.",
     "We take your concerns seriously.", "Your payment was made on time.",
     "Your credit card payment was processed in May.",
+    "A similar issue was reviewed in case [C1].",
+    "We have seen this before, such as [C1], and we will look into it.",
 ])
 def test_reviewer_accepts_normal_wording(extra):
     assert review_draft(f"{GOOD_DRAFT} {extra}", ["C1"], [35.0]) == []

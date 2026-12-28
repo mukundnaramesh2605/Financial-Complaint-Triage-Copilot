@@ -73,6 +73,11 @@ INTERNAL = [
     r"\brelief probability\b", r"\bpriority (?:band|score|level)\b",
     r"\bcut-?off\b", r"\b(?:machine learning|language model|ai model)\b",
 ]
+# Found by reading real replies: "[C1], where a resolution was provided".
+OTHER_CASE_DETAILS = re.compile(
+    r"\bc\d+\]?,? (?:involving|where|in which|which|that|who|about"
+    r"|regarding|concerning|with|because)\b"
+)
 LINK = re.compile(r"https?://|www\.|\S+@\S+\.\w+|\b\w+\.(?:com|org|net)\b")
 MIN_DRAFT_WORDS, MAX_DRAFT_WORDS = 40, 200
 
@@ -95,6 +100,8 @@ def review_draft(
         problems.append("Promises an outcome or money")
     if any(re.search(pattern, text) for pattern in ADMISSIONS):
         problems.append("Admits fault")
+    if OTHER_CASE_DETAILS.search(text):
+        problems.append("Shares details of another customer's case")
     if any(re.search(pattern, text) for pattern in INTERNAL):
         problems.append("Mentions internal scoring")
     if LINK.search(text):
