@@ -20,3 +20,6 @@
 | 2026-12-28 | Keep the top 50 companies and group the rest as Other | New companies must not break the API | 2,050 companies fall into Other, covering 35.5% of training complaints |
 | 2026-12-28 | Choose the simplest model within 0.01 PR-AUC of the best | A tiny gain is not worth a model that is harder to explain | Rule set before any model was trained |
 | 2026-12-28 | No class weights or SMOTE | Scores stay close to real probabilities; the capacity cutoff handles the imbalance | Rejected: weights would inflate the probability shown to reviewers |
+| 2026-12-28 | Final model: Logistic Regression with all features | Best PR-AUC in cross-validation, simpler and faster than LightGBM | CV PR-AUC 0.430 against 0.426 for LightGBM; random ranking 0.134 |
+| 2026-12-28 | Save the cutoff at 0.2219, not 0.5 | 20 percent of the latest validation block scores at or above it | Only 5.1% would score at or above 0.5 |
+| 2026-12-28 | Also test ranking inside each company | Top model signals are company names, some of them inside the text, and a real bank sees only its own complaints | Added to notebook 05 before running the hold-out |
