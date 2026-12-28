@@ -1,0 +1,2 @@
+# Financial Complaint Triage Copilot
+A bank or lender receives thousands of written complaints every month about credit cards, mortgages, loans, bank accounts and debt collection. Reviewers have limited time. They need to know which complaints deserve attention first, what happened in similar past cases, and what a safe first reply looks like. Regulators expect every complaint to be handled, and none of this may be left to an unchecked machine.
