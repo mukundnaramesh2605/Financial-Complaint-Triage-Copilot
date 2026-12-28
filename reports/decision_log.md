@@ -12,3 +12,6 @@
 | 2026-12-28 | One OpenMP thread when LightGBM, torch and FAISS share a process on a Mac; training and embedding run separately | Their OpenMP libraries deadlocked | `check_env.py` hung before the change and passed after it on macOS 27.3.1 |
 | 2026-12-28 | Keep only the earliest copy of a repeated narrative | Stops the model being tested on text it trained on | 294 hold-out rows shared text with training; rows 100,000 to 93,015, relief rate 16.2% to 15.0% |
 | 2026-12-28 | Drop `timely_response`, `public_response`, `company_response` and `date_sent` | Filled in after the company handles the case | Relief rate is 3.9% for late responses and 16.5% for timely ones |
+| 2026-12-28 | Study EDA patterns on the training period only | Looking at the hold-out would influence feature choices | Only volume and quarterly relief use all dates, to describe drift |
+| 2026-12-28 | Keep long narratives and cap the word-count feature at the IQR limit | They are real complaints, not errors | 6.1% of training rows exceed 558 words; relief 14.1% against 15.5% |
+| 2026-12-28 | Merge old and new product names before modelling | CFPB renamed products in August 2023 | "Credit card or prepaid card" ends as "Credit card" and "Prepaid card" begin |
