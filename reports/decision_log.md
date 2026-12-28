@@ -10,3 +10,5 @@
 | 2026-12-28 | Mock LLM by default, Groq for the demo | No local model to run; tests work offline | Daily rate limits; public complaint text goes to a third party |
 | 2026-12-28 | Python 3.12 everywhere (local venv and Docker) | Already installed on the dev machine; all pinned versions install and pass `check_env.py` | Replaces the earlier 3.11 plan |
 | 2026-12-28 | One OpenMP thread when LightGBM, torch and FAISS share a process on a Mac; training and embedding run separately | Their OpenMP libraries deadlocked | `check_env.py` hung before the change and passed after it on macOS 27.3.1 |
+| 2026-12-28 | Keep only the earliest copy of a repeated narrative | Stops the model being tested on text it trained on | 294 hold-out rows shared text with training; rows 100,000 to 93,015, relief rate 16.2% to 15.0% |
+| 2026-12-28 | Drop `timely_response`, `public_response`, `company_response` and `date_sent` | Filled in after the company handles the case | Relief rate is 3.9% for late responses and 16.5% for timely ones |
