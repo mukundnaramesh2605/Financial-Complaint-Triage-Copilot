@@ -1,0 +1,31 @@
+{
+  "judged_queries": 20,
+  "judged_pairs": 184,
+  "queries_with_no_relevant_case": 1,
+  "results": {
+    "embeddings": {
+      "mrr": 0.4542,
+      "precision@1": 0.25,
+      "hit_rate@1": 0.25,
+      "recall@1": 0.0794,
+      "precision@3": 0.3667,
+      "hit_rate@3": 0.7,
+      "recall@3": 0.3761,
+      "precision@5": 0.35,
+      "hit_rate@5": 0.75,
+      "recall@5": 0.6095
+    },
+    "tfidf": {
+      "mrr": 0.5433,
+      "precision@1": 0.45,
+      "hit_rate@1": 0.45,
+      "recall@1": 0.1816,
+      "precision@3": 0.2833,
+      "hit_rate@3": 0.6,
+      "recall@3": 0.3035,
+      "precision@5": 0.31,
+      "hit_rate@5": 0.75,
+      "recall@5": 0.544
+    }
+  }
+}

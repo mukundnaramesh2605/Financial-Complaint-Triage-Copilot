@@ -23,3 +23,9 @@
 | 2026-12-28 | Final model: Logistic Regression with all features | Best PR-AUC in cross-validation, simpler and faster than LightGBM | CV PR-AUC 0.430 against 0.426 for LightGBM; random ranking 0.134 |
 | 2026-12-28 | Save the cutoff at 0.2219, not 0.5 | 20 percent of the latest validation block scores at or above it | Only 5.1% would score at or above 0.5 |
 | 2026-12-28 | Also test ranking inside each company | Top model signals are company names, some of them inside the text, and a real bank sees only its own complaints | Added to notebook 05 before running the hold-out |
+| 2026-12-28 | Freeze the model after the hold-out test | Tuning on the hold-out would make the result dishonest | Hold-out PR-AUC 0.374 against 0.135 random; recall in top 20% is 53.5%, but 29.1% when ranking inside each company |
+| 2026-12-28 | Bring back the TF-IDF versus embeddings comparison | With one system, Recall@5 against its own judged pool is always 100% and says nothing | Ahead of schedule on day 1; replaces the earlier cut |
+| 2026-12-28 | Judge results blind | Hiding the system, score and outcome keeps the judgments fair | Judging app shows only the two texts |
+| 2026-12-28 | Judge 20 queries instead of 30 | Deadline; the queries stay spread over all 9 product groups | 184 pairs judged by one person, 57 relevant; stated as a limitation |
+| 2026-12-28 | The LLM's "urgent" answer does not affect priority | Text inside a complaint could trick the LLM into raising its own priority | Priority uses only the model cutoff and a fixed list of urgent words |
+| 2026-12-28 | Reject any dollar amount the complaint does not contain | Stops made-up amounts in the brief and the reply | Checked in both the extraction validator and the draft reviewer |

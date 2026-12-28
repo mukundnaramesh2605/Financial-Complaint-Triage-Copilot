@@ -8,7 +8,6 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from lightgbm import LGBMClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.pipeline import Pipeline
@@ -39,6 +38,9 @@ def make_model(name: str) -> Pipeline:
             max_iter=2000, random_state=RANDOM_STATE
         )
     else:
+        # Imported here so the API never loads LightGBM unless it is used.
+        from lightgbm import LGBMClassifier
+
         classifier = LGBMClassifier(
             n_estimators=400, learning_rate=0.05, num_leaves=31,
             min_child_samples=50, colsample_bytree=0.5,

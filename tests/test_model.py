@@ -1,10 +1,15 @@
 """Checks for time folds, metrics, model choice, cutoff and saving."""
 
+import subprocess
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from src import model as m
+from src.config import PROJECT_ROOT
 from src.features import build_features
 
 
@@ -70,10 +75,8 @@ def test_simpler_model_wins_a_near_tie():
     assert m.choose_model(clear) == "LightGBM, all features"
 
 
-@pytest.mark.parametrize(
-    "name", ["LogReg, all features", "LightGBM, all features"]
-)
-def test_train_save_and_load(name, tmp_path, monkeypatch):
+def check_train_save_and_load(name, tmp_path, monkeypatch):
+    """Validate, fit, save and reload one model."""
     monkeypatch.setattr(m, "MODEL_FILE", tmp_path / "model.joblib")
     monkeypatch.setattr(m, "MODEL_CARD_FILE", tmp_path / "card.json")
     monkeypatch.setitem(
@@ -94,3 +97,18 @@ def test_train_save_and_load(name, tmp_path, monkeypatch):
     )
     assert 0 < card["cutoff"] < 1
     assert len(m.top_signals(fitted)) > 0
+
+
+def test_logistic_regression(tmp_path, monkeypatch):
+    check_train_save_and_load("LogReg, all features", tmp_path, monkeypatch)
+
+
+def test_lightgbm_in_its_own_process():
+    """LightGBM crashes on a Mac if FAISS is already loaded, so split it."""
+    script = Path(__file__).with_name("lightgbm_isolated.py")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", str(script)],
+        capture_output=True, text=True, timeout=120, check=False,
+        cwd=PROJECT_ROOT,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
