@@ -85,7 +85,8 @@ class DraftReply(BaseModel):
     """What the Draft Agent returns. Nothing is sent to the customer."""
 
     brief: Brief
-    reply: str
+    reply: str  # for the reviewer, may cite cases such as [C1]
+    customer_reply: str = ""  # no case references; empty in older runs
     approved: bool
     attempts: int
     used_template: bool

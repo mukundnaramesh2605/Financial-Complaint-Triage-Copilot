@@ -113,7 +113,9 @@ def test_reviewer_screen(monkeypatch, client):
     assert "priority" in app.error[0].value + "".join(
         box.value for box in app.info
     )
-    assert any("Draft reply" in area.label for area in app.text_area)
+    reply = next(a for a in app.text_area if "customer" in a.label)
+    assert "[C1]" not in reply.value and len(reply.value.split()) > 40
+    assert any("reviewer only" in text.value for text in app.markdown)
     assert len(app.dataframe) == 1
 
 

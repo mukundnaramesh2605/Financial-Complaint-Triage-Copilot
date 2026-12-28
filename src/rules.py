@@ -78,6 +78,10 @@ OTHER_CASE_DETAILS = re.compile(
     r"\bc\d+\]?,? (?:involving|where|in which|which|that|who|about"
     r"|regarding|concerning|with|because)\b"
 )
+MENTIONS_OTHER_CASE = re.compile(
+    r"\bsimilar (?:\w+ )?(?:case|complaint|situation|issue)s?\b"
+    r"|\banother customer"
+)
 LINK = re.compile(r"https?://|www\.|\S+@\S+\.\w+|\b\w+\.(?:com|org|net)\b")
 MIN_DRAFT_WORDS, MAX_DRAFT_WORDS = 40, 200
 
@@ -116,3 +120,30 @@ def review_draft(
             f"Has {words} words, needs {MIN_DRAFT_WORDS} to {MAX_DRAFT_WORDS}"
         )
     return problems
+
+
+def remove_case_references(draft: str) -> str:
+    """Drop every sentence that cites a past case.
+
+    The reviewer sees the full draft. The customer must not learn that
+    another person's complaint was used.
+    """
+    lines = []
+    for line in draft.splitlines():
+        sentences = re.split(r"(?<=[.!?])\s+", line.strip())
+        kept = [
+            sentence for sentence in sentences
+            if not re.search(r"\bC\d+\b", sentence, re.IGNORECASE)
+        ]
+        lines.append(" ".join(kept))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def review_customer_reply(
+    reply: str, known_amounts: list[float]
+) -> list[str]:
+    """Check the version for the customer. No case may be mentioned."""
+    problems = review_draft(reply, [], known_amounts)
+    if MENTIONS_OTHER_CASE.search(reply.lower()):
+        problems.append("Mentions another case without its reference")
+    return [f"Without the case references: {found}" for found in problems]

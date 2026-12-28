@@ -164,9 +164,18 @@ def show_draft(result: dict) -> None:
         problems = "; ".join(result["problems"])
         st.error(f"Not approved. Safe template shown. Reason: {problems}")
     st.text_area(
-        "Draft reply (edit before use)", result["reply"], height=220
+        "Reply for the customer (edit before use)",
+        result["customer_reply"], height=200,
     )
     st.caption("Nothing is sent to the customer from this screen.")
+    if result["reply"] != result["customer_reply"]:
+        with st.container(border=True):
+            st.markdown("**For the reviewer only: draft with references**")
+            st.markdown(plain(result["reply"]))
+            st.caption(
+                "[C1] to [C3] are the cases in the first tab. Sentences that "
+                "cite them are left out of the customer's version."
+            )
 
 
 def show_trace(steps: list[dict]) -> None:

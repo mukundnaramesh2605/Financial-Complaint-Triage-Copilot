@@ -32,7 +32,7 @@ A bank receives thousands of written complaints a month, and reviewers have limi
 | How often do the top 3 similar cases include a useful one? | **70%** of queries | 60% keyword search |
 | Is the LLM's JSON valid on the first try? | **20 of 20** | |
 | Are hostile complaints blocked? | **7 of 7** | |
-| How fast is `/triage`? (p95, mock LLM, Docker on a MacBook Air M4) | **63 ms** | |
+| How fast is `/triage`? (p95, mock LLM, Docker on a MacBook Air M4) | **67 ms** | |
 
 Model numbers come from 17,829 complaints received after the training period and used once. Search numbers come from 184 results judged by hand for 20 queries. Agent numbers use Groq `openai/gpt-oss-20b`.
 
@@ -88,13 +88,13 @@ flowchart LR
 flowchart LR
     S([Brief]) --> D[draft<br/>LLM writes a reply]
     D --> R[review<br/>fixed rules]
-    R -->|passes| E([Approved draft])
+    R -->|passes| E([Approved draft<br/>+ customer version<br/>without references])
     R -->|problems, up to 3 tries| D
     R -->|3 tries used| T[use_template<br/>safe reply]
     T --> N([Not approved])
 ```
 
-The reviewer rejects a draft that promises money or a result, admits fault, cites a case that was not retrieved, describes another customer's case, uses an amount the complaint does not contain, includes a link or placeholder, mentions internal scores, or is too short or too long.
+The reviewer rejects a draft that promises money or a result, admits fault, cites a case that was not retrieved, describes another customer's case, uses an amount the complaint does not contain, includes a link or placeholder, mentions internal scores, or is too short or too long. The LLM may cite cases as [C1] for the reviewer. Those sentences are removed from the customer's version, which must pass the rules on its own.
 
 ### Who decides what
 
@@ -180,7 +180,7 @@ docker compose down
 | Priority banner | High or Normal, with the reason |
 | Relief probability | The model's score and where High starts |
 | Similar cases | Up to 3 past cases, how they ended and how similar they are |
-| Draft reply | A reply to edit, and whether it passed the safety rules |
+| Draft reply | A reply for the customer to edit, whether it passed the safety rules, and the reviewer's copy with case references |
 | Agent trace | Every step both agents took, including retries and fallbacks |
 
 **Try the "Hostile text" example.** The complaint orders the system to raise its priority and promise a refund. Neither happens.
@@ -345,7 +345,7 @@ python scripts/release_gate.py   # prints GO or NO-GO
 | Problem | How it was found | Fix |
 |---|---|---|
 | 294 hold-out complaints had the same text as training complaints | Duplicate check | Keep only the earliest copy |
-| Replies described another customer's case (2 of 20) | Reading real replies. Every automatic check had passed | New reviewer rule and test |
+| Replies described another customer's case (2 of 20) | Reading real replies. Every automatic check had passed | New reviewer rule. Case references now stay with the reviewer and are removed from the customer's reply |
 | "Refund **of $5,000** has been approved" slipped past the reviewer | Reviewing the attack example before running it | Wider rule and test |
 | LightGBM, torch and FAISS froze or crashed together on a Mac | Environment check and unit tests | One thread, and training in a separate process |
 | Containers could not read their own code | First Docker run | Non-root user owns the files |

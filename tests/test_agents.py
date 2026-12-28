@@ -13,7 +13,10 @@ from src.agents import (
 from src.llm import (
     LangChainLLM, LLMError, LLMSettings, MockLLM, get_llm,
 )
-from src.rules import find_urgent_words, review_draft
+from src.rules import (
+    find_urgent_words, remove_case_references, review_customer_reply,
+    review_draft,
+)
 from src.schemas import Complaint, Prediction, SimilarCase
 
 FEE_COMPLAINT = "They charged me a $35.00 late fee although I paid on time."
@@ -276,3 +279,29 @@ def test_one_agent_can_serve_two_requests():
     second = agent.run(Complaint(narrative="They sued me over an old debt"))
     assert first.priority == "Normal" and second.priority == "High"
     assert len(first.trace) == len(second.trace) == 5
+
+
+def test_customer_never_sees_case_references():
+    result = draft(replies=[GOOD_DRAFT])
+    assert "[C1]" in result.reply
+    assert "C1" not in result.customer_reply
+    assert "similar" not in result.customer_reply.lower()
+    assert "review your complaint" in result.customer_reply
+    mock = draft()
+    assert "[C1]" in mock.reply and "[C1]" not in mock.customer_reply
+
+
+def test_other_text_is_kept_when_references_are_removed():
+    text = "We noted the $35.00 fee. See [C1]. Thank you!\n\nC2 is close. Bye."
+    expected = "We noted the $35.00 fee. Thank you!\n\nBye."
+    assert remove_case_references(text) == expected
+
+
+def test_customer_reply_must_stand_alone():
+    padding = "We looked at case [C1] " + "and checked it " * 15 + "today."
+    result = draft(replies=[f"Thank you. {padding}", GOOD_DRAFT])
+    assert result.approved and result.attempts == 2
+    hidden = GOOD_DRAFT + " We solved a similar case last month."
+    assert "Mentions another case" in review_customer_reply(hidden, [])[-1]
+    result = draft(replies=[hidden] * 3)
+    assert not result.approved and result.customer_reply == SAFE_REPLY

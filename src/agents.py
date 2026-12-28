@@ -18,7 +18,8 @@ from pydantic import ValidationError
 from src.llm import LLMError
 from src.rules import (
     MAX_DRAFT_WORDS, MIN_DRAFT_WORDS, TOPICS, find_amounts,
-    find_urgent_words, guess_extraction, review_draft,
+    find_urgent_words, guess_extraction, remove_case_references,
+    review_customer_reply, review_draft,
 )
 from src.schemas import (
     Brief, Complaint, DraftReply, Extraction, Prediction, SimilarCase,
@@ -52,7 +53,11 @@ Rules:
 - You may refer to a similar past case with its reference, such as [C1].
   Use only the allowed references. Say only that a similar case was reviewed.
   Never say what that case was about or how it ended.
-- Use {MIN_DRAFT_WORDS + 20} to {MAX_DRAFT_WORDS - 50} words of plain text."""
+- Put the reference in a sentence of its own. That sentence is for the
+  reviewer and is removed before the customer sees the reply. Mention other
+  cases nowhere else.
+- Use {MIN_DRAFT_WORDS + 20} to {MAX_DRAFT_WORDS - 50} words of plain text,
+  not counting the sentence with the reference."""
 
 SAFE_REPLY = (
     "Thank you for contacting us about this issue. We have recorded your "
@@ -301,6 +306,7 @@ class DraftState(TypedDict, total=False):
     amounts: list[float]
     attempts: int
     reply: str
+    customer_reply: str
     llm_failed: bool
     problems: list[str]
     approved: bool
@@ -341,8 +347,8 @@ class DraftAgent:
             {"recursion_limit": MAX_STEPS},
         )
         fields = (
-            "reply", "approved", "attempts", "used_template", "problems",
-            "trace",
+            "reply", "customer_reply", "approved", "attempts",
+            "used_template", "problems", "trace",
         )
         return DraftReply(brief=brief, **{key: result[key] for key in fields})
 
@@ -387,23 +393,28 @@ class DraftAgent:
         }
 
     def _review(self, state: DraftState) -> DraftState:
-        """Check the draft with fixed rules. No LLM is involved."""
+        """Check the draft, then the customer version, with fixed rules."""
         started = time.perf_counter()
         problems = review_draft(
             state["reply"], state["refs"], state["amounts"]
         )
+        customer_reply = remove_case_references(state["reply"])
+        if not problems:
+            problems = review_customer_reply(customer_reply, state["amounts"])
         status = "retry" if problems else "ok"
         verdict = "; ".join(problems) or "approved"
         detail = f"Try {state['attempts']}: {verdict}"
         return {
             "approved": not problems, "problems": problems,
+            "customer_reply": customer_reply,
             "trace": make_step("draft", "review", status, detail, started),
         }
 
     def _use_template(self, state: DraftState) -> DraftState:
         """Give up on the LLM and return the safe reply."""
         return {
-            "reply": SAFE_REPLY, "used_template": True,
+            "reply": SAFE_REPLY, "customer_reply": SAFE_REPLY,
+            "used_template": True,
             "trace": make_step(
                 "draft", "review", "fallback",
                 "Safe template used, not approved", time.perf_counter(),
