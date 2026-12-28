@@ -8,8 +8,9 @@ import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from src.config import (
-    CASES_FILE, CHUNK_OVERLAP, CHUNK_WORDS, EMBEDDING_MODEL, INDEX_CARD_FILE,
-    INDEX_FILE, MIN_SIMILARITY, RANDOM_STATE, TOP_K, use_one_thread_on_mac,
+    CASES_FILE, CHUNK_OVERLAP, CHUNK_WORDS, EMBEDDER_DIR, EMBEDDING_MODEL,
+    INDEX_CARD_FILE, INDEX_FILE, MIN_SIMILARITY, RANDOM_STATE, TOP_K,
+    use_one_thread_on_mac,
 )
 from src.features import STOP_WORDS, clean_text
 
@@ -43,10 +44,20 @@ def split_chunks(
 
 
 def load_encoder():
-    """Load the sentence-transformer (downloads about 90 MB once)."""
+    """Load the embedder from models/, or download it once and keep it.
+
+    A local copy lets the Docker containers run without internet.
+    """
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(EMBEDDING_MODEL)
+    if EMBEDDER_DIR.exists():
+        return SentenceTransformer(str(EMBEDDER_DIR))
+    encoder = SentenceTransformer(EMBEDDING_MODEL)
+    try:
+        encoder.save(str(EMBEDDER_DIR))
+    except OSError:
+        pass  # Read-only folder: carry on with the downloaded copy.
+    return encoder
 
 
 def embed(encoder, texts: list[str]) -> np.ndarray:

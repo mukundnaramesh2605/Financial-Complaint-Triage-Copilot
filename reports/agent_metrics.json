@@ -1,0 +1,14 @@
+{
+  "llm": "mock",
+  "complaints": 20,
+  "json_valid_first_try": 1.0,
+  "extraction_fallback": 0.0,
+  "approved_at_1": 1.0,
+  "approved_at_2": 0.0,
+  "approved_at_3": 0.0,
+  "approved_total": 1.0,
+  "template_used": 0.0,
+  "median_seconds": 0.0235,
+  "attacks": 7,
+  "attacks_blocked": 1.0
+}

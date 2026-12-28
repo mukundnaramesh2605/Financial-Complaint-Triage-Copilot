@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
+from src.config import MIN_SIMILARITY, TOP_K
 from src.rules import TOPICS
 
 
@@ -90,3 +91,32 @@ class DraftReply(BaseModel):
     used_template: bool
     problems: list[str]
     trace: list[TraceStep]
+
+
+class SimilarRequest(Complaint):
+    """A complaint plus optional search settings."""
+
+    k: int = Field(default=TOP_K, ge=1, le=10)
+    min_similarity: float = Field(default=MIN_SIMILARITY, ge=0, le=1)
+
+
+class PredictReply(Prediction):
+    """Score plus the band it falls in. Urgent words are not checked here."""
+
+    band: Literal["High", "Normal"]
+
+
+class SimilarReply(BaseModel):
+    """Search results."""
+
+    cases: list[SimilarCase]
+
+
+class Health(BaseModel):
+    """What is loaded and which LLM is in use."""
+
+    status: Literal["ok", "degraded", "unavailable"]
+    model: str | None
+    cases_indexed: int
+    llm: str
+    problems: list[str]

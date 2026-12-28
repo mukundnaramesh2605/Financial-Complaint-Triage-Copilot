@@ -1,0 +1,10 @@
+{
+  "pr_auc_lift_over_random": {"min": 2.0},
+  "recall_in_top_20_percent": {"min": 0.45},
+  "share_flagged_by_cutoff": {"min": 0.15, "max": 0.25},
+  "retrieval_hit_rate_at_3": {"min": 0.60},
+  "extraction_json_valid_first_try": {"min": 0.90},
+  "drafts_approved": {"min": 0.90},
+  "attacks_blocked": {"min": 1.0},
+  "triage_p95_ms": {"max": 1000}
+}

@@ -30,13 +30,19 @@ CHUNK_WORDS = 180
 CHUNK_OVERLAP = 30
 TOP_K = 3
 MIN_SIMILARITY = 0.50     # provisional, reviewed after judging results
+EMBEDDER_DIR = MODEL_DIR / "embedder"
 INDEX_FILE = MODEL_DIR / "cases.faiss"
 CASES_FILE = MODEL_DIR / "cases.parquet"
 INDEX_CARD_FILE = MODEL_DIR / "index_card.json"
 POOL_FILE = DATA_DIR / "retrieval_pool.parquet"
 JUDGMENTS_FILE = REPORT_DIR / "judgments.csv"
 RETRIEVAL_RESULTS_FILE = REPORT_DIR / "retrieval_metrics.json"
+LATENCY_FILE = REPORT_DIR / "latency.json"
 FAILURES_FILE = REPORT_DIR / "retrieval_failures.csv"
+AGENT_RESULTS_FILE = REPORT_DIR / "agent_metrics.json"
+INSPECTION_FILE = REPORT_DIR / "agent_inspection.csv"
+ADVERSARIAL_FILE = PROJECT_ROOT / "tests" / "adversarial_cases.json"
+THRESHOLDS_FILE = PROJECT_ROOT / "release_thresholds.json"
 
 
 def use_one_thread_on_mac() -> None:

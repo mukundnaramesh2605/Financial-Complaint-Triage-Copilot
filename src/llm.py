@@ -1,13 +1,22 @@
 """LLM clients. The mock is the default, so everything runs offline."""
 
 import json
+import os
 import re
 
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.output_parsers import StrOutputParser
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.config import PROJECT_ROOT
 from src.rules import guess_extraction
+
+# LangChain can upload every prompt to LangSmith. Complaints must not go
+# to a second company, so tracing stays off. We keep our own trace.
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 
 class LLMError(Exception):
@@ -79,49 +88,66 @@ class MockLLM:
         )
 
 
-class OpenAICompatibleLLM:
-    """Groq or any other provider with an OpenAI-style API."""
+class LangChainLLM:
+    """Runs any LangChain chat model as: messages -> model -> text."""
 
-    def __init__(self, settings: LLMSettings):
-        from openai import OpenAI
-
-        key = settings.api_key.get_secret_value()
-        if not key:
-            raise LLMError("LLM_API_KEY is empty. Add it to the .env file.")
-        self.name = f"{settings.provider}: {settings.model}"
-        self.settings = settings
-        # The client waits and retries by itself on rate limits.
-        self.client = OpenAI(
-            api_key=key, base_url=settings.base_url,
-            timeout=settings.timeout_seconds, max_retries=2,
-        )
+    def __init__(self, chat_model: BaseChatModel, name: str):
+        self.chat_model = chat_model
+        self.name = name
 
     def complete(self, system: str, user: str, as_json: bool = False) -> str:
-        """Call the model once. Any provider problem becomes LLMError."""
-        from openai import OpenAIError
+        """Call the model once. Any provider problem becomes LLMError.
 
-        options = {}
+        The text goes in as finished messages, not as a prompt template,
+        so braces inside a complaint are never treated as variables.
+        """
+        model = self.chat_model
         if as_json:
-            options["response_format"] = {"type": "json_object"}
-        if self.settings.reasoning_effort:
-            options["reasoning_effort"] = self.settings.reasoning_effort
+            model = model.bind(response_format={"type": "json_object"})
+        chain = model | StrOutputParser()
         try:
-            response = self.client.chat.completions.create(
-                model=self.settings.model,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                temperature=0,
-                max_completion_tokens=1200,
-                **options,
-            )
-        except OpenAIError as error:
+            text = chain.invoke([SystemMessage(system), HumanMessage(user)])
+        except Exception as error:  # noqa: BLE001
             raise LLMError(type(error).__name__) from error
-        text = response.choices[0].message.content
         if not text:
             raise LLMError("The model returned an empty reply")
         return text
+
+
+def make_chat_model(settings: LLMSettings) -> BaseChatModel:
+    """Create a LangChain model for Groq or another OpenAI-style API."""
+    from langchain_openai import ChatOpenAI
+
+    if not settings.api_key.get_secret_value():
+        raise LLMError("LLM_API_KEY is empty. Add it to the .env file.")
+    # The client waits and retries by itself on rate limits.
+    return ChatOpenAI(
+        model=settings.model,
+        api_key=settings.api_key,
+        base_url=settings.base_url,
+        timeout=settings.timeout_seconds,
+        max_retries=2,
+        temperature=0,
+        max_completion_tokens=1200,
+        reasoning_effort=settings.reasoning_effort or None,
+        use_responses_api=False,
+    )
+
+
+class UnavailableLLM:
+    """Stands in when the provider is not set up. Every call fails.
+
+    The agents then use their fallbacks, so the service stays up.
+    """
+
+    name = "unavailable"
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+    def complete(self, system: str, user: str, as_json: bool = False) -> str:
+        """Always fail with the setup problem."""
+        raise LLMError(self.reason)
 
 
 def get_llm(settings: LLMSettings | None = None):
@@ -129,4 +155,5 @@ def get_llm(settings: LLMSettings | None = None):
     settings = settings or LLMSettings()
     if settings.provider == "mock":
         return MockLLM()
-    return OpenAICompatibleLLM(settings)
+    name = f"{settings.provider}: {settings.model}"
+    return LangChainLLM(make_chat_model(settings), name)

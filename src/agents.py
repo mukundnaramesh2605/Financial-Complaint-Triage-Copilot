@@ -1,14 +1,18 @@
-"""The Triage Agent and the Draft Agent.
+"""The Triage Agent and the Draft Agent, built with LangGraph.
 
-Both are small state machines with a fixed limit on steps and retries. The
-LLM only reads the complaint and writes text. The score, the priority and
-the approval are always decided by code.
+Each agent is a graph: nodes do the work, edges decide what comes next, and
+the number of steps and retries is limited. The LLM only reads the complaint
+and writes text. The score, the priority and the approval are always decided
+by code.
 """
 
 import json
+import operator
 import re
 import time
+from typing import Annotated, TypedDict
 
+from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
 from src.llm import LLMError
@@ -58,22 +62,14 @@ SAFE_REPLY = (
 )
 
 
-class Trace:
-    """Collects one line per stage, with its time."""
-
-    def __init__(self, agent: str):
-        self.agent = agent
-        self.steps: list[TraceStep] = []
-        self._started = time.perf_counter()
-
-    def add(self, step: str, status: str, detail: str) -> None:
-        """Record a stage. Time is measured since the previous line."""
-        now = time.perf_counter()
-        self.steps.append(TraceStep(
-            agent=self.agent, step=step, status=status, detail=detail,
-            milliseconds=round((now - self._started) * 1000),
-        ))
-        self._started = now
+def make_step(
+    agent: str, step: str, status: str, detail: str, started: float
+) -> list[TraceStep]:
+    """Return one trace line. The graph appends it to the trace."""
+    return [TraceStep(
+        agent=agent, step=step, status=status, detail=detail,
+        milliseconds=round((time.perf_counter() - started) * 1000),
+    )]
 
 
 def wrap_untrusted(narrative: str) -> str:
@@ -104,114 +100,211 @@ def explain(error: Exception) -> str:
     return str(error)
 
 
+class TriageState(TypedDict, total=False):
+    """What the nodes of the triage graph share."""
+
+    complaint: Complaint
+    attempts: int
+    reply: str
+    failed_at: str
+    error: str
+    extraction: Extraction
+    source: str
+    prediction: Prediction
+    cases: list[SimilarCase]
+    brief: Brief
+    trace: Annotated[list[TraceStep], operator.add]
+
+
 class TriageAgent:
-    """parse -> validate -> predict -> retrieve -> brief."""
+    """parse -> validate -> predict -> retrieve -> brief, as a LangGraph.
+
+    A failed parse or validate goes back to parse once, then to fallback.
+    """
 
     def __init__(self, tools, llm):
         self.tools = tools
         self.llm = llm
+        graph = StateGraph(TriageState)
+        graph.add_node("parse", self._parse)
+        graph.add_node("validate", self._validate)
+        graph.add_node("fallback", self._fallback)
+        graph.add_node("predict", self._predict)
+        graph.add_node("retrieve", self._retrieve)
+        graph.add_node("make_brief", self._make_brief)
+
+        graph.add_edge(START, "parse")
+        graph.add_conditional_edges(
+            "parse", self._after_parse, ["validate", "parse", "fallback"]
+        )
+        graph.add_conditional_edges(
+            "validate", self._after_validate, ["predict", "parse", "fallback"]
+        )
+        graph.add_edge("fallback", "predict")
+        graph.add_edge("predict", "retrieve")
+        graph.add_edge("retrieve", "make_brief")
+        graph.add_edge("make_brief", END)
+        self.graph = graph.compile()
 
     def run(self, complaint: Complaint) -> Brief:
-        """Move through the states until the brief is ready."""
-        self.complaint = complaint
-        self.trace = Trace("triage")
-        self.attempts = 0
-        self.reply = ""
-        self.source = "llm"
-        self.extraction: Extraction
-        self.prediction: Prediction
-        self.cases: list[SimilarCase] = []
-        self.brief: Brief
-        state = "parse"
-        for _ in range(MAX_STEPS):
-            state = getattr(self, f"_{state}")()
-            if state == "done":
-                return self.brief
-        raise RuntimeError("The Triage Agent passed its step limit")
+        """Run the graph. It stops with an error after MAX_STEPS nodes."""
+        result = self.graph.invoke(
+            {"complaint": complaint, "attempts": 0, "trace": []},
+            {"recursion_limit": MAX_STEPS},
+        )
+        brief = result["brief"]
+        return brief.model_copy(update={"trace": result["trace"]})
 
-    def _parse(self) -> str:
+    @staticmethod
+    def _failed(
+        step: str, error: str, started: float, attempts: int
+    ) -> TriageState:
+        """Record a failure. The fallback node reports the last one."""
+        update = {"attempts": attempts, "failed_at": step, "error": error}
+        if attempts < MAX_EXTRACT_ATTEMPTS:
+            update["trace"] = make_step(
+                "triage", step, "retry", error, started
+            )
+        return update
+
+    @staticmethod
+    def _retry_or_fallback(state: TriageState) -> str:
+        """Try the LLM again while tries are left."""
+        if state["attempts"] < MAX_EXTRACT_ATTEMPTS:
+            return "parse"
+        return "fallback"
+
+    def _after_parse(self, state: TriageState) -> str:
+        """Choose the next node after the LLM call."""
+        return self._retry_or_fallback(state) if state["error"] else "validate"
+
+    def _after_validate(self, state: TriageState) -> str:
+        """Choose the next node after the checks."""
+        return self._retry_or_fallback(state) if state["error"] else "predict"
+
+    def _parse(self, state: TriageState) -> TriageState:
         """Ask the LLM to read the complaint."""
-        self.attempts += 1
+        started = time.perf_counter()
+        attempts = state["attempts"] + 1
         try:
-            self.reply = self.llm.complete(
-                EXTRACT_PROMPT, wrap_untrusted(self.complaint.narrative),
+            reply = self.llm.complete(
+                EXTRACT_PROMPT, wrap_untrusted(state["complaint"].narrative),
                 as_json=True,
             )
         except LLMError as error:
-            return self._extraction_failed("parse", f"LLM failed: {error}")
-        self.trace.add("parse", "ok", f"Reply received, try {self.attempts}")
-        return "validate"
+            return self._failed(
+                "parse", f"LLM failed: {error}", started, attempts
+            )
+        detail = f"Reply received, try {attempts}"
+        return {
+            "attempts": attempts, "reply": reply, "error": "",
+            "trace": make_step("triage", "parse", "ok", detail, started),
+        }
 
-    def _validate(self) -> str:
+    def _validate(self, state: TriageState) -> TriageState:
         """Accept only JSON that matches the schema and the complaint."""
+        started = time.perf_counter()
         try:
-            self.extraction = check_extraction(
-                self.reply, self.complaint.narrative
+            extraction = check_extraction(
+                state["reply"], state["complaint"].narrative
             )
         except ValueError as error:
-            return self._extraction_failed("validate", explain(error))
-        self.trace.add("validate", "ok", "JSON is valid")
-        return "predict"
-
-    def _extraction_failed(self, step: str, detail: str) -> str:
-        """Try again, or read the complaint with keywords instead."""
-        if self.attempts < MAX_EXTRACT_ATTEMPTS:
-            self.trace.add(step, "retry", detail)
-            return "parse"
-        guess = guess_extraction(self.complaint.narrative)
-        self.extraction = Extraction(**guess)
-        self.source = "fallback"
-        self.trace.add(step, "fallback", f"{detail}. Keyword rules used")
-        return "predict"
-
-    def _predict(self) -> str:
-        """Call the ML model. Its score is never changed after this."""
-        self.prediction = self.tools.predict(self.complaint)
-        self.trace.add(
-            "predict", "ok",
-            f"Relief probability {self.prediction.relief_probability:.3f}, "
-            f"cutoff {self.prediction.cutoff:.3f}",
-        )
-        return "retrieve"
-
-    def _retrieve(self) -> str:
-        """Find similar cases. A search problem must not stop triage."""
-        try:
-            self.cases = self.tools.find_similar(self.complaint)
-        except Exception as error:  # noqa: BLE001
-            self.trace.add(
-                "retrieve", "error", f"Search failed: {type(error).__name__}"
+            return self._failed(
+                "validate", explain(error), started, state["attempts"]
             )
-        else:
-            self.trace.add("retrieve", "ok", f"{len(self.cases)} cases found")
-        return "brief"
+        return {
+            "extraction": extraction, "source": "llm", "error": "",
+            "trace": make_step(
+                "triage", "validate", "ok", "JSON is valid", started
+            ),
+        }
 
-    def _brief(self) -> str:
+    def _fallback(self, state: TriageState) -> TriageState:
+        """Read the complaint with keyword rules instead of the LLM."""
+        started = time.perf_counter()
+        guess = guess_extraction(state["complaint"].narrative)
+        return {
+            "extraction": Extraction(**guess), "source": "fallback",
+            "trace": make_step(
+                "triage", state["failed_at"], "fallback",
+                f"{state['error']}. Keyword rules used", started,
+            ),
+        }
+
+    def _predict(self, state: TriageState) -> TriageState:
+        """Call the ML model. Its score is never changed after this."""
+        started = time.perf_counter()
+        prediction = self.tools.predict(state["complaint"])
+        detail = (
+            f"Relief probability {prediction.relief_probability:.3f}, "
+            f"cutoff {prediction.cutoff:.3f}"
+        )
+        return {
+            "prediction": prediction,
+            "trace": make_step("triage", "predict", "ok", detail, started),
+        }
+
+    def _retrieve(self, state: TriageState) -> TriageState:
+        """Find similar cases. A search problem must not stop triage."""
+        started = time.perf_counter()
+        cases, status = [], "ok"
+        try:
+            cases = self.tools.find_similar(state["complaint"])
+            detail = f"{len(cases)} cases found"
+        except Exception as error:  # noqa: BLE001
+            status = "error"
+            detail = f"Search failed: {type(error).__name__}"
+        return {
+            "cases": cases,
+            "trace": make_step("triage", "retrieve", status, detail, started),
+        }
+
+    def _make_brief(self, state: TriageState) -> TriageState:
         """Apply the priority rule and put everything together."""
+        started = time.perf_counter()
+        prediction, cases = state["prediction"], state["cases"]
         reasons = []
-        if self.prediction.above_cutoff:
+        if prediction.above_cutoff:
             reasons.append("Relief probability is at or above the cutoff")
-        urgent_words = find_urgent_words(self.complaint.narrative)
+        urgent_words = find_urgent_words(state["complaint"].narrative)
         if urgent_words:
             reasons.append(f"Urgent words: {', '.join(urgent_words)}")
         priority = "High" if reasons else "Normal"
-        relief = sum(case.outcome == "Relief" for case in self.cases)
-        self.trace.add("brief", "ok", f"Priority {priority}")
-        self.brief = Brief(
-            **self.extraction.model_dump(),
-            extraction_source=self.source,
-            relief_probability=self.prediction.relief_probability,
-            cutoff=self.prediction.cutoff,
+        relief = sum(case.outcome == "Relief" for case in cases)
+        brief = Brief(
+            **state["extraction"].model_dump(),
+            extraction_source=state["source"],
+            relief_probability=prediction.relief_probability,
+            cutoff=prediction.cutoff,
             priority=priority,
             priority_reasons=reasons or ["No priority rule applied"],
-            similar_cases=self.cases,
+            similar_cases=cases,
             precedent=(
-                f"{relief} of {len(self.cases)} similar cases ended in relief"
-                if self.cases else "No strong precedent found"
+                f"{relief} of {len(cases)} similar cases ended in relief"
+                if cases else "No strong precedent found"
             ),
-            trace=self.trace.steps,
+            trace=[],
         )
-        return "done"
+        detail = f"Priority {priority}"
+        return {
+            "brief": brief,
+            "trace": make_step("triage", "brief", "ok", detail, started),
+        }
+
+
+class DraftState(TypedDict, total=False):
+    """What the nodes of the draft graph share."""
+
+    notes: str
+    refs: list[str]
+    amounts: list[float]
+    attempts: int
+    reply: str
+    llm_failed: bool
+    problems: list[str]
+    approved: bool
+    used_template: bool
+    trace: Annotated[list[TraceStep], operator.add]
 
 
 class DraftAgent:
@@ -219,42 +312,102 @@ class DraftAgent:
 
     def __init__(self, llm):
         self.llm = llm
+        graph = StateGraph(DraftState)
+        graph.add_node("draft", self._draft)
+        graph.add_node("review", self._review)
+        graph.add_node("use_template", self._use_template)
+
+        graph.add_edge(START, "draft")
+        graph.add_conditional_edges(
+            "draft", self._after_draft, ["review", "draft", "use_template"]
+        )
+        graph.add_conditional_edges(
+            "review", self._after_review, [END, "draft", "use_template"]
+        )
+        graph.add_edge("use_template", END)
+        self.graph = graph.compile()
 
     def run(self, complaint: Complaint, brief: Brief) -> DraftReply:
         """Return an approved draft, or the template marked not approved."""
-        trace = Trace("draft")
-        refs = [case.ref for case in brief.similar_cases]
-        amounts = find_amounts(complaint.narrative)
-        notes = self._notes(complaint, brief)
-        problems: list[str] = []
-        for attempt in range(1, MAX_DRAFT_ATTEMPTS + 1):
-            prompt = notes
-            if problems:
-                prompt += "\nFix these problems: " + "; ".join(problems)
-            try:
-                reply = self.llm.complete(DRAFT_PROMPT, prompt).strip()
-            except LLMError as error:
-                problems = [f"LLM failed: {error}"]
-                trace.add("draft", "retry", f"Try {attempt}: {problems[0]}")
-                continue
-            trace.add("draft", "ok", f"Try {attempt}: draft received")
-            problems = review_draft(reply, refs, amounts)
-            if not problems:
-                trace.add("review", "ok", f"Try {attempt}: approved")
-                return DraftReply(
-                    brief=brief, reply=reply, approved=True,
-                    attempts=attempt, used_template=False, problems=[],
-                    trace=trace.steps,
-                )
-            trace.add(
-                "review", "retry", f"Try {attempt}: {'; '.join(problems)}"
-            )
-        trace.add("review", "fallback", "Safe template used, not approved")
-        return DraftReply(
-            brief=brief, reply=SAFE_REPLY, approved=False,
-            attempts=MAX_DRAFT_ATTEMPTS, used_template=True,
-            problems=problems, trace=trace.steps,
+        result = self.graph.invoke(
+            {
+                "notes": self._notes(complaint, brief),
+                "refs": [case.ref for case in brief.similar_cases],
+                "amounts": find_amounts(complaint.narrative),
+                "attempts": 0, "problems": [], "approved": False,
+                "used_template": False, "trace": [],
+            },
+            {"recursion_limit": MAX_STEPS},
         )
+        fields = (
+            "reply", "approved", "attempts", "used_template", "problems",
+            "trace",
+        )
+        return DraftReply(brief=brief, **{key: result[key] for key in fields})
+
+    @staticmethod
+    def _retry_or_template(state: DraftState) -> str:
+        """Write again while tries are left."""
+        if state["attempts"] < MAX_DRAFT_ATTEMPTS:
+            return "draft"
+        return "use_template"
+
+    def _after_draft(self, state: DraftState) -> str:
+        """Review the draft, unless the LLM call failed."""
+        if state["llm_failed"]:
+            return self._retry_or_template(state)
+        return "review"
+
+    def _after_review(self, state: DraftState) -> str:
+        """Stop when the draft is approved."""
+        return END if state["approved"] else self._retry_or_template(state)
+
+    def _draft(self, state: DraftState) -> DraftState:
+        """Write a reply. Later tries also see what was wrong."""
+        started = time.perf_counter()
+        attempts = state["attempts"] + 1
+        prompt = state["notes"]
+        if state["problems"]:
+            prompt += "\nFix these problems: " + "; ".join(state["problems"])
+        try:
+            reply = self.llm.complete(DRAFT_PROMPT, prompt).strip()
+        except LLMError as error:
+            problem = f"LLM failed: {error}"
+            detail = f"Try {attempts}: {problem}"
+            return {
+                "attempts": attempts, "llm_failed": True,
+                "problems": [problem],
+                "trace": make_step("draft", "draft", "retry", detail, started),
+            }
+        detail = f"Try {attempts}: draft received"
+        return {
+            "attempts": attempts, "reply": reply, "llm_failed": False,
+            "trace": make_step("draft", "draft", "ok", detail, started),
+        }
+
+    def _review(self, state: DraftState) -> DraftState:
+        """Check the draft with fixed rules. No LLM is involved."""
+        started = time.perf_counter()
+        problems = review_draft(
+            state["reply"], state["refs"], state["amounts"]
+        )
+        status = "retry" if problems else "ok"
+        verdict = "; ".join(problems) or "approved"
+        detail = f"Try {state['attempts']}: {verdict}"
+        return {
+            "approved": not problems, "problems": problems,
+            "trace": make_step("draft", "review", status, detail, started),
+        }
+
+    def _use_template(self, state: DraftState) -> DraftState:
+        """Give up on the LLM and return the safe reply."""
+        return {
+            "reply": SAFE_REPLY, "used_template": True,
+            "trace": make_step(
+                "draft", "review", "fallback",
+                "Safe template used, not approved", time.perf_counter(),
+            ),
+        }
 
     @staticmethod
     def _notes(complaint: Complaint, brief: Brief) -> str:

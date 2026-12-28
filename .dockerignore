@@ -1,0 +1,12 @@
+# Only code goes into the images. Data and models are mounted.
+.git
+.venv
+.env
+data
+models
+notebooks
+reports
+tests
+Project Docs
+**/__pycache__
+**/.DS_Store

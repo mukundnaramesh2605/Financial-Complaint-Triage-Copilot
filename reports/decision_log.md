@@ -29,3 +29,11 @@
 | 2026-12-28 | Judge 20 queries instead of 30 | Deadline; the queries stay spread over all 9 product groups | 184 pairs judged by one person, 57 relevant; stated as a limitation |
 | 2026-12-28 | The LLM's "urgent" answer does not affect priority | Text inside a complaint could trick the LLM into raising its own priority | Priority uses only the model cutoff and a fixed list of urgent words |
 | 2026-12-28 | Reject any dollar amount the complaint does not contain | Stops made-up amounts in the brief and the reply | Checked in both the extraction validator and the draft reviewer |
+| 2026-12-28 | Keep the minimum similarity at 0.50 | It blocks unrelated text; within judged results, similarity barely separates good from bad cases | Precision is 35.0% at 0.50 and 38.7% at 0.70, where 6 of 35 relevant cases are lost |
+| 2026-12-28 | Keep embeddings as the main search | Better at rank 3 and 5, and cases are shown as a list of 3 | Precision@3 0.367 against 0.283; keyword search is better at rank 1 (0.450 against 0.250); only 20 queries |
+| 2026-12-28 | Serve without LightGBM | The final model does not need it, and it crashed next to FAISS on a Mac | A unit test checks that the API path never imports it |
+| 2026-12-28 | Containers run as a non-root user that owns the code | Safer than root | The first build failed with "Permission denied" on private files; fixed with `COPY --chown` |
+| 2026-12-28 | Release thresholds are written in `release_thresholds.json` | The GO or NO-GO rule is visible and versioned | Model and search limits were set after seeing the first results, so they protect against regressions; they are not independent targets |
+| 2026-12-28 | Moved both agents to LangGraph, and LLM calls to LangChain (replaces the plain Python agents) | Standard tools that other engineers know; retry and fallback paths are visible as a graph | Old and new agents gave identical results in 3,072 combinations of good, broken and failed LLM replies; costs three more dependencies |
+| 2026-12-28 | LangSmith tracing is switched off in code | It would send complaint text to another company | Our own trace is returned by the API |
+| 2026-12-28 | The release gate ignores agent results from the mock LLM | The mock always behaves, so its scores prove nothing about quality | Covered by a unit test |

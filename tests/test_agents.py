@@ -1,15 +1,17 @@
 """Agent checks: normal runs, broken LLM replies and hostile complaints."""
 
 import json
+import os
 
 import pytest
+from langchain_core.language_models import FakeListChatModel
 from pydantic import ValidationError
 
 from src.agents import (
     MAX_DRAFT_ATTEMPTS, SAFE_REPLY, DraftAgent, TriageAgent, wrap_untrusted,
 )
 from src.llm import (
-    LLMError, LLMSettings, MockLLM, OpenAICompatibleLLM, get_llm,
+    LangChainLLM, LLMError, LLMSettings, MockLLM, get_llm,
 )
 from src.rules import find_urgent_words, review_draft
 from src.schemas import Complaint, Prediction, SimilarCase
@@ -215,5 +217,57 @@ def test_provider_choice(monkeypatch):
     with pytest.raises(LLMError, match="LLM_API_KEY"):
         get_llm(LLMSettings(provider="groq", api_key=""))
     client = get_llm(LLMSettings(provider="groq", api_key="test-key"))
-    assert isinstance(client, OpenAICompatibleLLM)
-    assert "test-key" not in repr(client.settings)
+    assert isinstance(client, LangChainLLM)
+    assert "test-key" not in repr(client.chat_model)
+    assert client.chat_model.max_retries == 2
+
+
+def test_agents_with_a_langchain_model():
+    """The same path as Groq, with LangChain's own fake chat model."""
+    model = FakeListChatModel(responses=[GOOD_JSON, GOOD_DRAFT])
+    llm = LangChainLLM(model, "fake")
+    complaint = Complaint(narrative=FEE_COMPLAINT + " {not} a {variable}")
+    brief = TriageAgent(FakeTools(), llm).run(complaint)
+    assert brief.extraction_source == "llm"
+    assert DraftAgent(llm).run(complaint, brief).approved
+
+
+def test_provider_errors_become_llm_errors():
+    class BrokenModel(FakeListChatModel):
+        def _call(self, *args, **kwargs):
+            raise TimeoutError("complaint text must not leak")
+
+    llm = LangChainLLM(BrokenModel(responses=["x"]), "broken")
+    with pytest.raises(LLMError) as caught:
+        llm.complete("system", "user")
+    assert str(caught.value) == "TimeoutError"
+
+
+def test_langsmith_never_receives_complaints():
+    assert os.environ["LANGSMITH_TRACING"] == "false"
+
+
+def test_graph_paths():
+    """The drawn graph has the retry loop and the fallback."""
+    triage_edges = {
+        (e.source, e.target)
+        for e in TriageAgent(FakeTools(), MockLLM()).graph.get_graph().edges
+    }
+    assert {
+        ("validate", "parse"), ("validate", "fallback"),
+        ("fallback", "predict"), ("retrieve", "make_brief"),
+    } <= triage_edges
+    draft_edges = {
+        (e.source, e.target)
+        for e in DraftAgent(MockLLM()).graph.get_graph().edges
+    }
+    assert ("review", "draft") in draft_edges
+
+
+def test_one_agent_can_serve_two_requests():
+    """State belongs to the run, not to the agent."""
+    agent = TriageAgent(FakeTools(), MockLLM())
+    first = agent.run(Complaint(narrative=FEE_COMPLAINT))
+    second = agent.run(Complaint(narrative="They sued me over an old debt"))
+    assert first.priority == "Normal" and second.priority == "High"
+    assert len(first.trace) == len(second.trace) == 5
