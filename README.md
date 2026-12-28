@@ -131,7 +131,7 @@ cd Financial-Complaint-Triage-Copilot
 
 **2. Add the model files**
 
-They are too large for GitHub. Download them from Drive: **[TO FILL: Drive link]**. Unzip them so that the folder looks like this:
+They are too large for GitHub. Download them from the [project Drive folder](https://drive.google.com/drive/folders/19W4EDsa77AJHvBCNjM4UiIgz0l1EfUgc?usp=sharing) (about 250 MB). Unzip the download and arrange the files like this:
 ```text
 models/
 ├── relief_model.joblib     the relief model
