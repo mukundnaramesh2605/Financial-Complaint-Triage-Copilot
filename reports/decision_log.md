@@ -15,3 +15,8 @@
 | 2026-12-28 | Study EDA patterns on the training period only | Looking at the hold-out would influence feature choices | Only volume and quarterly relief use all dates, to describe drift |
 | 2026-12-28 | Keep long narratives and cap the word-count feature at the IQR limit | They are real complaints, not errors | 6.1% of training rows exceed 558 words; relief 14.1% against 15.5% |
 | 2026-12-28 | Merge old and new product names before modelling | CFPB renamed products in August 2023 | "Credit card or prepaid card" ends as "Credit card" and "Prepaid card" begin |
+| 2026-12-28 | Split features into a row-by-row function and a fitted preprocessor | The API gets the same features as training, and nothing is learned outside training rows | Unit test compares one row alone with the same row in a table |
+| 2026-12-28 | Keep "no", "not", "never" and "nor" in the text | They change the meaning of a complaint | Standard stop-word lists remove them |
+| 2026-12-28 | Keep the top 50 companies and group the rest as Other | New companies must not break the API | 2,050 companies fall into Other, covering 35.5% of training complaints |
+| 2026-12-28 | Choose the simplest model within 0.01 PR-AUC of the best | A tiny gain is not worth a model that is harder to explain | Rule set before any model was trained |
+| 2026-12-28 | No class weights or SMOTE | Scores stay close to real probabilities; the capacity cutoff handles the imbalance | Rejected: weights would inflate the probability shown to reviewers |
