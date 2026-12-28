@@ -131,7 +131,13 @@ cd Financial-Complaint-Triage-Copilot
 
 **2. Add the model files**
 
-They are too large for GitHub. Download them from the [project Drive folder](https://drive.google.com/drive/folders/19W4EDsa77AJHvBCNjM4UiIgz0l1EfUgc?usp=sharing) (about 250 MB). Unzip the download and arrange the files like this:
+They are too large for GitHub. Download **`models.zip`** (about 250 MB) from the [project Drive folder](https://drive.google.com/drive/folders/19W4EDsa77AJHvBCNjM4UiIgz0l1EfUgc?usp=sharing). Then unzip it inside the project folder:
+```bash
+unzip ~/Downloads/models.zip
+```
+On Windows, or if your browser already unzipped it, copy the contents into the project's `models` folder by hand.
+
+Check the result with `ls models`. It must look like this, with no second `models` folder inside:
 ```text
 models/
 ├── relief_model.joblib     the relief model
