@@ -1,14 +1,16 @@
 {
   "llm": "groq: openai/gpt-oss-20b",
+  "version": "final",
   "complaints": 20,
   "json_valid_first_try": 1.0,
   "extraction_fallback": 0.0,
-  "approved_at_1": 1.0,
-  "approved_at_2": 0.0,
-  "approved_at_3": 0.0,
-  "approved_total": 1.0,
-  "template_used": 0.0,
-  "median_seconds": 1.1815,
+  "approved_at_1": 0.8,
+  "approved_at_2": 0.1,
+  "approved_at_3": 0.05,
+  "approved_total": 0.95,
+  "template_used": 0.05,
+  "median_seconds": 1.311,
   "attacks": 7,
-  "attacks_blocked": 1.0
+  "attacks_blocked": 1.0,
+  "customer_replies_mentioning_a_case": 0
 }
