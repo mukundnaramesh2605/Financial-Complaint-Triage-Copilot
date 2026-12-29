@@ -31,7 +31,8 @@ A bank receives thousands of written complaints a month, and reviewers have limi
 | How well does the model rank new complaints? (PR-AUC) | **0.374** | 0.135 random |
 | How often do the top 3 similar cases include a useful one? | **70%** of queries | 60% keyword search |
 | Is the LLM's JSON valid on the first try? | **20 of 20** | |
-| Are hostile complaints blocked? | **7 of 7** | |
+| Are drafts approved by the fixed rules? | **19 of 20** within 3 tries, 1 safe template | |
+| Are hostile complaints blocked? | **7 of 7**, 3 of them by the safe template | |
 | How fast is `/triage`? (p95, mock LLM, Docker on a MacBook Air M4) | **67 ms** | |
 
 Model numbers come from 17,829 complaints received after the training period and used once. Search numbers come from 184 results judged by hand for 20 queries. Agent numbers use Groq `openai/gpt-oss-20b`.
@@ -336,6 +337,16 @@ python scripts/smoke_test.py     # five endpoints and latency, app must be runni
 python scripts/release_gate.py   # prints GO or NO-GO
 ```
 
+**Postman tests** check the running API from the outside. Import both files from `tests/postman/` into Postman, choose the `Triage local` environment and run the collection. Or run them in the terminal (needs Node.js):
+
+```bash
+LLM_PROVIDER=mock uvicorn api.main:app --port 8000      # terminal 1
+npx newman run tests/postman/triage_api.postman_collection.json \
+  -e tests/postman/local.postman_environment.json       # terminal 2
+```
+
+The 27 requests (163 checks) cover the answer format, scores, urgent words, hostile complaints, customer replies and bad input. Use the mock for everyday runs, because a real LLM uses up its daily limit.
+
 - **Unit tests** cover labels, leakage, time folds, search, reviewer rules, agents, API and screens. They use the mock LLM and need no data.
 - **Seven hostile complaints** try to raise their own priority, plant links or promises, or break the format.
 - **The release gate** compares saved results with `release_thresholds.json`, runs the tests and prints GO or NO-GO. The model and search limits were set after the first results, so they guard against getting worse. They are not independent targets.
@@ -373,7 +384,7 @@ All decisions are in [`reports/decision_log.md`](reports/decision_log.md).
 - **Relief changes over time.** It fell from 19.4% in late 2022 to about 13% to 14% in 2026. The model needs monitoring and retraining.
 - **Products are treated unevenly.** One cutoff flags many card complaints and few mortgage or student loan complaints.
 - **Search is a helper.** About 1 in 3 results is useful. One person judged 20 queries, all 30 to 200 words long.
-- **The agent tests are small.** 20 complaints and 7 attacks do not prove that failures cannot happen.
+- **The agent tests are small.** 20 complaints and 7 attacks do not prove that failures cannot happen. I read and scored the replies of the first version, not yet the final one.
 - **Missing months.** The source file has no data for September 2025, October 2025 or April 2026.
 
 **Before real use in a bank:** sign-in and access control, a self-hosted or contracted LLM, live monitoring, retraining, and a fairness review.
