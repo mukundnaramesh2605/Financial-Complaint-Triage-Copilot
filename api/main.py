@@ -14,14 +14,20 @@ from fastapi.responses import JSONResponse
 from src.agents import DraftAgent, TriageAgent
 from src.llm import LLMError, UnavailableLLM, get_llm
 from src.schemas import (
-    Brief, Complaint, DraftReply, Health, PredictReply, SimilarReply,
-    SimilarRequest,
+    BadInput, Brief, Complaint, DraftReply, Health, NotReady, PredictReply,
+    SimilarReply, SimilarRequest,
 )
 from src.tools import Tools
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("triage-api")
 log.setLevel(logging.INFO)
+
+# Error replies shown on the /docs page.
+ERRORS = {
+    422: {"model": BadInput, "description": "Bad input: field and problem"},
+    503: {"model": NotReady, "description": "Model or index not loaded"},
+}
 
 
 class Services:
@@ -66,6 +72,13 @@ def get_tools(services: Services = Depends(get_services)) -> Tools:
     if services.tools is None:
         raise HTTPException(503, services.problems[0])
     return services.tools
+
+
+def name_field(error: dict) -> str:
+    """Name the wrong field. Broken JSON has a position, not a field."""
+    if error["type"] == "json_invalid":
+        return "body"
+    return ".".join(str(part) for part in error["loc"][1:]) or "body"
 
 
 def create_app(load: Callable[[], Services] = load_services) -> FastAPI:
@@ -114,14 +127,16 @@ def create_app(load: Callable[[], Services] = load_services) -> FastAPI:
         """Say which field is wrong without repeating the complaint."""
         problems = [
             {
-                "field": ".".join(str(p) for p in item["loc"][1:]) or "body",
+                "field": name_field(item),
                 "problem": item["msg"],
             }
             for item in error.errors()
         ]
         return JSONResponse({"detail": problems}, 422)
 
-    @app.get("/health")
+    @app.get("/health", responses={
+        503: {"model": Health, "description": "Model or index not loaded"},
+    })
     def health(
         response: Response, services: Services = Depends(get_services)
     ) -> Health:
@@ -139,7 +154,7 @@ def create_app(load: Callable[[], Services] = load_services) -> FastAPI:
             problems=services.problems,
         )
 
-    @app.post("/predict")
+    @app.post("/predict", responses=ERRORS)
     def predict(
         complaint: Complaint, tools: Tools = Depends(get_tools)
     ) -> PredictReply:
@@ -148,7 +163,7 @@ def create_app(load: Callable[[], Services] = load_services) -> FastAPI:
         band = "High" if result.above_cutoff else "Normal"
         return PredictReply(**result.model_dump(), band=band)
 
-    @app.post("/similar")
+    @app.post("/similar", responses=ERRORS)
     def similar(
         request: SimilarRequest, tools: Tools = Depends(get_tools)
     ) -> SimilarReply:
@@ -157,7 +172,7 @@ def create_app(load: Callable[[], Services] = load_services) -> FastAPI:
             request, request.k, request.min_similarity
         ))
 
-    @app.post("/triage")
+    @app.post("/triage", responses=ERRORS)
     def triage(
         complaint: Complaint,
         _: Tools = Depends(get_tools),
@@ -166,7 +181,7 @@ def create_app(load: Callable[[], Services] = load_services) -> FastAPI:
         """Run the Triage Agent."""
         return services.triage.run(complaint)
 
-    @app.post("/draft")
+    @app.post("/draft", responses=ERRORS)
     def draft(
         complaint: Complaint,
         _: Tools = Depends(get_tools),

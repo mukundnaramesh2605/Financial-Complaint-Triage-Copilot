@@ -345,7 +345,7 @@ npx newman run tests/postman/triage_api.postman_collection.json \
   -e tests/postman/local.postman_environment.json       # terminal 2
 ```
 
-The 27 requests (163 checks) cover the answer format, scores, urgent words, hostile complaints, customer replies and bad input. Use the mock for everyday runs, because a real LLM uses up its daily limit.
+The 29 requests (177 checks) cover the answer format, scores, urgent words, hostile complaints, customer replies, bad input and the API documentation. Use the mock for everyday runs, because a real LLM uses up its daily limit.
 
 - **Unit tests** cover labels, leakage, time folds, search, reviewer rules, agents, API and screens. They use the mock LLM and need no data.
 - **Seven hostile complaints** try to raise their own priority, plant links or promises, or break the format.

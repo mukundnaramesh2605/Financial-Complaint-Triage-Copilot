@@ -60,6 +60,26 @@ def test_bad_input_gets_a_clear_422(client, body):
     assert set(reply.json()["detail"][0]) == {"field", "problem"}
 
 
+def test_broken_json_names_the_body(client):
+    reply = client.post("/triage", content='{"narrative": "I was')
+    assert reply.status_code == 422
+    assert reply.json()["detail"][0]["field"] == "body"
+
+
+def test_documentation_matches_the_real_answers(client):
+    spec = client.get("/openapi.json").json()
+    schemas = spec["components"]["schemas"]
+    assert set(schemas["FieldProblem"]["properties"]) == {"field", "problem"}
+    for path in ("/predict", "/similar", "/triage", "/draft"):
+        post = spec["paths"][path]["post"]
+        assert set(post["responses"]) == {"200", "422", "503"}
+        error = post["responses"]["422"]["content"]["application/json"]
+        assert error["schema"]["$ref"].endswith("/BadInput")
+        body = post["requestBody"]["content"]["application/json"]["schema"]
+        example = schemas[body["$ref"].split("/")[-1]]["examples"][0]
+        assert client.post(path, json=example).status_code == 200
+
+
 def test_missing_model_gives_503():
     app = create_app(lambda: Services(None, MockLLM(), ["Not loaded"]))
     with TestClient(app) as client:

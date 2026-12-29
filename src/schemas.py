@@ -9,17 +9,40 @@ from src.config import MIN_SIMILARITY, TOP_K
 from src.rules import TOPICS
 
 
+# Shown on the /docs page, so "Try it out" works without typing.
+EXAMPLE = {
+    "narrative": (
+        "My credit card company charged me a $35.00 late fee even though I "
+        "paid on time. I called customer service twice and they refused to "
+        "remove it."
+    ),
+    "product": "Credit card",
+    "issue": "Fees or interest",
+}
+
+
 class Complaint(BaseModel):
     """One incoming complaint. Only the narrative is required."""
 
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+        json_schema_extra={"examples": [EXAMPLE]},
+    )
 
-    narrative: str = Field(min_length=20, max_length=50_000)
-    product: str = "Unknown"
-    issue: str = "Unknown"
-    company: str = "Unknown"
-    tags: str = "None"
-    date_received: date = Field(default_factory=date.today)
+    narrative: str = Field(
+        min_length=20, max_length=50_000,
+        description="The complaint in the consumer's own words",
+    )
+    product: str = Field("Unknown", description="CFPB product name")
+    issue: str = Field("Unknown", description="CFPB issue name")
+    company: str = Field("Unknown", description="CFPB company name")
+    tags: str = Field(
+        "None", description="Older American, Servicemember, or both"
+    )
+    date_received: date = Field(
+        default_factory=date.today, description="Today if left out"
+    )
 
 
 class Extraction(BaseModel):
@@ -121,3 +144,22 @@ class Health(BaseModel):
     cases_indexed: int
     llm: str
     problems: list[str]
+
+
+class FieldProblem(BaseModel):
+    """One thing wrong with the input. The complaint is never repeated."""
+
+    field: str
+    problem: str
+
+
+class BadInput(BaseModel):
+    """Body of a 422 reply."""
+
+    detail: list[FieldProblem]
+
+
+class NotReady(BaseModel):
+    """Body of a 503 reply."""
+
+    detail: str

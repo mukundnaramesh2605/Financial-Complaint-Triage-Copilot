@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "fd2a4de7-bb25-55e7-a201-4c1e2d578516",
     "name": "Complaint Triage Copilot API",
-    "description": "Tests for /health, /predict, /similar, /triage and /draft.\n\nRun the whole collection in order: later requests reuse the score saved by the first /predict request.\n\nWith a real LLM, one full run uses about 7 to 16 LLM calls. Use the mock for everyday runs.",
+    "description": "Tests for /health, /predict, /similar, /triage and /draft, and for the API documentation.\n\nRun the whole collection in order: later requests reuse the score saved by the first /predict request.\n\nWith a real LLM, one full run uses about 7 to 16 LLM calls. Use the mock for everyday runs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -39,6 +39,12 @@
       "value": "",
       "type": "string",
       "id": "9b6eac46-7df2-5c0f-9032-8bd1cf1f05bb"
+    },
+    {
+      "key": "docs_example",
+      "value": "",
+      "type": "string",
+      "id": "63bc5db4-be36-564c-a166-c64051f36f1a"
     }
   ],
   "item": [
@@ -1399,7 +1405,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 422\", () => pm.response.to.have.status(422));"
+                  "pm.test(\"Status is 422\", () => pm.response.to.have.status(422));",
+                  "const detail = pm.response.json().detail;",
+                  "pm.test(\"The message names the field\", () => {",
+                  "    pm.expect(detail).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.expect(detail[0]).to.have.all.keys(\"field\", \"problem\");",
+                  "    pm.expect(detail.map((item) => item.field)).to.include(\"body\");",
+                  "});"
                 ],
                 "id": "86d166e9-093f-5be5-8ea3-2a32d94c02c5",
                 "packages": {}
@@ -1500,6 +1512,113 @@
         }
       ],
       "id": "09e111e9-1e0c-58ec-a12a-95817dd9f19e"
+    },
+    {
+      "name": "7. Documentation",
+      "description": "Checks that the /docs page matches the real API.",
+      "item": [
+        {
+          "name": "The API description is complete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const posts = [\"/predict\", \"/similar\", \"/triage\", \"/draft\"];",
+                  "const schemas = body.components.schemas;",
+                  "pm.test(\"All five endpoints are documented\", () => {",
+                  "    pm.expect(body.paths).to.have.all.keys(\"/health\", ...posts);",
+                  "});",
+                  "pm.test(\"The 422 error is documented as it is sent\", () => {",
+                  "    pm.expect(schemas.FieldProblem.properties).to.have.all.keys(\"field\", \"problem\");",
+                  "    posts.forEach((path) => {",
+                  "        const reply = body.paths[path].post.responses[\"422\"];",
+                  "        pm.expect(reply.content[\"application/json\"].schema.$ref).to.include(\"BadInput\");",
+                  "    });",
+                  "});",
+                  "pm.test(\"The 503 error is documented\", () => {",
+                  "    pm.expect(body.paths[\"/health\"].get.responses).to.have.property(\"503\");",
+                  "    posts.forEach((path) => pm.expect(body.paths[path].post.responses).to.have.property(\"503\"));",
+                  "});",
+                  "pm.test(\"There is a sample complaint\", () => {",
+                  "    pm.expect(schemas.Complaint.examples).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.collectionVariables.set(\"docs_example\", JSON.stringify(schemas.Complaint.examples[0]));",
+                  "});"
+                ],
+                "id": "a01a889f-a6e3-5d66-bcd7-a497dabe849a",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/openapi.json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            }
+          },
+          "response": [],
+          "id": "533921ac-e1e0-5ae5-a586-091ab333422c"
+        },
+        {
+          "name": "The sample complaint works",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Still returns a probability\", () => pm.expect(body.relief_probability).to.be.within(0, 1));"
+                ],
+                "id": "a6dbcb6c-abbc-5e4a-9ae8-f07c466bfcb2",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Sends the example that Try it out shows.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{docs_example}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "id": "20192786-0e9c-5ed2-ab6c-689c09973488"
+        }
+      ],
+      "id": "a203f6e8-f881-5dfc-a56c-c0e162667e18"
     }
   ]
 }
