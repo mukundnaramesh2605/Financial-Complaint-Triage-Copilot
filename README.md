@@ -333,7 +333,7 @@ python scripts/build_index.py
 
 ```bash
 pytest -q                        # unit tests, no data or key needed
-python scripts/smoke_test.py     # five endpoints and latency, app must be running
+python scripts/smoke_test.py     # five endpoints, app must be running (times /triage with the mock only)
 python scripts/release_gate.py   # prints GO or NO-GO
 ```
 

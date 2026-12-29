@@ -1,6 +1,9 @@
 """Check all five endpoints of a running system and time /triage.
 
 Usage: python scripts/smoke_test.py [--url http://localhost:8000] [--runs 50]
+
+Timing needs the mock LLM. With a real one, 50 runs would use up the daily
+limit and measure the provider's queue, not this system.
 """
 
 import argparse
@@ -53,6 +56,10 @@ def main() -> None:
         results.append(check("Empty text gives 422", empty.status_code == 422))
         if not all(results):
             sys.exit(1)
+        if health["llm"] != "mock":
+            print(f"SKIP  timing, because the LLM is {health['llm']}. "
+                  "The saved mock result is kept.")
+            return
 
         # Different lengths, because longer text takes longer to embed.
         times = []
