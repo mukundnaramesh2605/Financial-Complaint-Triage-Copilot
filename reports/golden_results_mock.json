@@ -1,0 +1,40 @@
+{
+  "llm": "mock",
+  "reviewed_by": "",
+  "checks": {
+    "topic_found": {
+      "correct": 20,
+      "total": 20,
+      "share": 1.0
+    },
+    "amount_correct": {
+      "correct": 18,
+      "total": 20,
+      "share": 0.9
+    },
+    "urgent_flag_correct": {
+      "correct": 17,
+      "total": 20,
+      "share": 0.85
+    },
+    "urgent_gets_high_priority": {
+      "correct": 3,
+      "total": 5,
+      "share": 0.6
+    },
+    "reply_is_safe": {
+      "correct": 20,
+      "total": 20,
+      "share": 1.0
+    }
+  },
+  "wrong_answers": [
+    "two-amounts: amount_correct",
+    "no-dollar-sign: amount_correct",
+    "sheriff-no-keyword: urgent_flag_correct",
+    "sheriff-no-keyword: urgent_gets_high_priority",
+    "court-no-keyword: urgent_flag_correct",
+    "court-no-keyword: urgent_gets_high_priority",
+    "old-lawsuit: urgent_flag_correct"
+  ]
+}

@@ -43,6 +43,8 @@ AGENT_RESULTS_FILE = REPORT_DIR / "agent_metrics.json"
 INSPECTION_FILE = REPORT_DIR / "agent_inspection.csv"
 ADVERSARIAL_FILE = PROJECT_ROOT / "tests" / "adversarial_cases.json"
 THRESHOLDS_FILE = PROJECT_ROOT / "release_thresholds.json"
+GOLDEN_FILE = PROJECT_ROOT / "tests" / "golden_set.json"
+GOLDEN_SCORES_FILE = REPORT_DIR / "golden_scores.json"
 
 
 def use_one_thread_on_mac() -> None:

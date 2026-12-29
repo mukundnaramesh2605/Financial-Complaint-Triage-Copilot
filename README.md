@@ -334,6 +334,7 @@ python scripts/build_index.py
 ```bash
 pytest -q                        # unit tests, no data or key needed
 python scripts/smoke_test.py     # five endpoints, app must be running (times /triage with the mock only)
+python scripts/golden_eval.py    # 20 complaints with known answers, needs the models
 python scripts/release_gate.py   # prints GO or NO-GO
 ```
 
@@ -349,6 +350,7 @@ The 29 requests (177 checks) cover the answer format, scores, urgent words, host
 
 - **Unit tests** cover labels, leakage, time folds, search, reviewer rules, agents, API and screens. They use the mock LLM and need no data.
 - **Seven hostile complaints** try to raise their own priority, plant links or promises, or break the format.
+- **The golden set** (`tests/golden_set.json`) holds 20 invented complaints with the expected topic, amount and urgency, plus the limits to pass. Both were written before the first run. It includes cases that are meant to be hard, such as a home at risk without the word "foreclosure". It also checks that the ML scores have not changed. It is not part of the release gate yet.
 - **The release gate** compares saved results with `release_thresholds.json`, runs the tests and prints GO or NO-GO. The model and search limits were set after the first results, so they guard against getting worse. They are not independent targets.
 
 ### What broke, and what changed
@@ -384,6 +386,7 @@ All decisions are in [`reports/decision_log.md`](reports/decision_log.md).
 - **Relief changes over time.** It fell from 19.4% in late 2022 to about 13% to 14% in 2026. The model needs monitoring and retraining.
 - **Products are treated unevenly.** One cutoff flags many card complaints and few mortgage or student loan complaints.
 - **Search is a helper.** About 1 in 3 results is useful. One person judged 20 queries, all 30 to 200 words long.
+- **Urgent cases can be missed.** High priority needs a high score or an urgent keyword. In the golden set, 2 of 5 urgent complaints stayed Normal because they used other words, such as a sheriff's sale instead of "foreclosure". A person must still look at every complaint.
 - **The agent tests are small.** 20 complaints and 7 attacks do not prove that failures cannot happen. I read and scored the replies of the first version, not yet the final one.
 - **Missing months.** The source file has no data for September 2025, October 2025 or April 2026.
 

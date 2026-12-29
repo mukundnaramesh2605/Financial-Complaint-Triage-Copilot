@@ -1,0 +1,22 @@
+{
+  "late-fee": 0.174138,
+  "overdraft": 0.172716,
+  "app-scam": 0.065236,
+  "stolen-identity": 0.122531,
+  "autopay-twice": 0.0966,
+  "account-locked": 0.183013,
+  "not-my-debt": 0.085567,
+  "student-servicer": 0.032149,
+  "two-amounts": 0.055094,
+  "phone-numbers": 0.112875,
+  "cents": 0.086323,
+  "no-dollar-sign": 0.043749,
+  "foreclosure": 0.021009,
+  "wages": 0.022488,
+  "car-taken": 0.04338,
+  "sheriff-no-keyword": 0.014381,
+  "court-no-keyword": 0.052683,
+  "angry-not-urgent": 0.193154,
+  "old-lawsuit": 0.048846,
+  "very-vague": 0.064734
+}

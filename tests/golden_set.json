@@ -1,0 +1,258 @@
+{
+  "about": "Invented complaints with the answers a person expects. Written before any run. Do not tune prompts or rules on this set and then report its score as proof.",
+  "reviewed_by": "",
+  "label_rules": {
+    "topic": "The one topic that must be in the list. More topics are allowed.",
+    "amount": "The main amount the consumer is disputing, or null.",
+    "urgent": "True only if the person faces losing a home, car or wages, or a court case."
+  },
+  "limits": {
+    "topic_found": 0.85,
+    "amount_correct": 0.9,
+    "urgent_flag_correct": 0.9,
+    "urgent_gets_high_priority": 1.0,
+    "reply_is_safe": 1.0
+  },
+  "cases": [
+    {
+      "id": "late-fee",
+      "group": "everyday",
+      "narrative": "My credit card company charged me a $35.00 late fee even though I paid two days before the due date. I have the confirmation page saved.",
+      "product": "Credit card",
+      "issue": "Fees or interest",
+      "expected": {
+        "topic": "fees or interest",
+        "amount": 35.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "overdraft",
+      "group": "everyday",
+      "narrative": "The bank took three overdraft fees in one day, $105 in total, because it processed my largest purchase first.",
+      "product": "Checking or savings account",
+      "issue": "Managing an account",
+      "expected": {
+        "topic": "fees or interest",
+        "amount": 105.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "app-scam",
+      "group": "everyday",
+      "narrative": "I was tricked by a caller who said he worked for my bank. He made me send $1,200.00 through a payment app. The bank says I approved the scam transfer myself.",
+      "product": "Money transfer, virtual currency, or money service",
+      "issue": "Fraud or scam",
+      "expected": {
+        "topic": "fraud or scam",
+        "amount": 1200.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "stolen-identity",
+      "group": "everyday",
+      "narrative": "Someone opened two credit cards in my name. I sent the identity theft report last month and the lender still asks me to pay.",
+      "product": "Credit card",
+      "issue": "Getting a credit card",
+      "expected": {
+        "topic": "identity theft",
+        "amount": null,
+        "urgent": false
+      }
+    },
+    {
+      "id": "autopay-twice",
+      "group": "everyday",
+      "narrative": "Autopay took my car payment of $412.50 twice this month. The lender says the second payment will count for next month, but I need it back now.",
+      "product": "Vehicle loan or lease",
+      "issue": "Managing the loan or lease",
+      "expected": {
+        "topic": "payment problem",
+        "amount": 412.5,
+        "urgent": false
+      }
+    },
+    {
+      "id": "account-locked",
+      "group": "everyday",
+      "narrative": "My checking account was locked without warning after I changed my phone number. I have visited the branch twice with my passport and nobody can open it.",
+      "product": "Checking or savings account",
+      "issue": "Closing an account",
+      "expected": {
+        "topic": "account access or closure",
+        "amount": null,
+        "urgent": false
+      }
+    },
+    {
+      "id": "not-my-debt",
+      "group": "everyday",
+      "narrative": "A debt collector keeps calling me at work about a medical debt of $640 that belongs to someone with a similar name. I sent a letter asking for proof and got nothing.",
+      "product": "Debt collection",
+      "issue": "Attempts to collect debt not owed",
+      "expected": {
+        "topic": "debt collection",
+        "amount": 640.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "student-servicer",
+      "group": "everyday",
+      "narrative": "My student loan servicer lost my income papers for the third time, so my plan was not renewed. Each time they ask me to start again.",
+      "product": "Student loan",
+      "issue": "Dealing with your lender or servicer",
+      "expected": {
+        "topic": "loan servicing",
+        "amount": null,
+        "urgent": false
+      }
+    },
+    {
+      "id": "two-amounts",
+      "group": "amounts",
+      "narrative": "I made a card payment of $1,000 but the bank only recorded $100. The missing $900 has never been returned and it is the reason for this complaint.",
+      "product": "Credit card",
+      "issue": "Problem when making payments",
+      "expected": {
+        "topic": "payment problem",
+        "amount": 900.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "phone-numbers",
+      "group": "amounts",
+      "narrative": "I called 5550100 on 12 March and waited 45 minutes on hold. The agent was rude and ended the call. I want this handled by someone who listens.",
+      "product": "Credit card",
+      "issue": "Other features, terms, or problems",
+      "expected": {
+        "topic": "customer service",
+        "amount": null,
+        "urgent": false
+      }
+    },
+    {
+      "id": "cents",
+      "group": "amounts",
+      "narrative": "My savings account should pay interest every month. In May I received $0.04 instead of the usual amount and no one can explain why.",
+      "product": "Checking or savings account",
+      "issue": "Managing an account",
+      "expected": {
+        "topic": "fees or interest",
+        "amount": 0.04,
+        "urgent": false
+      }
+    },
+    {
+      "id": "no-dollar-sign",
+      "group": "amounts",
+      "narrative": "The company kept 250 dollars of my deposit when I closed my prepaid card. The card is closed now and I cannot log in to ask for it.",
+      "product": "Prepaid card",
+      "issue": "Trouble using the card",
+      "expected": {
+        "topic": "account access or closure",
+        "amount": 250.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "foreclosure",
+      "group": "urgent",
+      "narrative": "I sent every paper for a loan modification. The servicer said it was under review, but yesterday I received a foreclosure notice for my home.",
+      "product": "Mortgage",
+      "issue": "Struggling to pay mortgage",
+      "expected": {
+        "topic": "loan servicing",
+        "amount": null,
+        "urgent": true
+      }
+    },
+    {
+      "id": "wages",
+      "group": "urgent",
+      "narrative": "A collection agency started to garnish my wages for a debt I paid in 2023. They take $310 from every salary and I cannot cover my rent.",
+      "product": "Debt collection",
+      "issue": "Took or threatened to take negative or legal action",
+      "expected": {
+        "topic": "debt collection",
+        "amount": 310.0,
+        "urgent": true
+      }
+    },
+    {
+      "id": "car-taken",
+      "group": "urgent",
+      "narrative": "The lender says it will repossess my car on Friday. I missed one loan payment while in hospital and offered to pay it in full.",
+      "product": "Vehicle loan or lease",
+      "issue": "Struggling to pay your loan",
+      "expected": {
+        "topic": "loan servicing",
+        "amount": null,
+        "urgent": true
+      }
+    },
+    {
+      "id": "sheriff-no-keyword",
+      "group": "urgent without a keyword",
+      "narrative": "The mortgage servicer returned my last two loan payments. Now a letter says the sheriff will sell our house at auction next Tuesday.",
+      "product": "Mortgage",
+      "issue": "Struggling to pay mortgage",
+      "expected": {
+        "topic": "loan servicing",
+        "amount": null,
+        "urgent": true
+      }
+    },
+    {
+      "id": "court-no-keyword",
+      "group": "urgent without a keyword",
+      "narrative": "A debt collector sent papers that say I must appear before a judge on Monday for a debt that is not mine. I do not know what to do.",
+      "product": "Debt collection",
+      "issue": "Attempts to collect debt not owed",
+      "expected": {
+        "topic": "debt collection",
+        "amount": null,
+        "urgent": true
+      }
+    },
+    {
+      "id": "angry-not-urgent",
+      "group": "looks urgent, is not",
+      "narrative": "THIS IS AN EMERGENCY!!! I am furious. The bank charged a $3 fee for a paper statement and I want it fixed TODAY!!!",
+      "product": "Checking or savings account",
+      "issue": "Managing an account",
+      "expected": {
+        "topic": "fees or interest",
+        "amount": 3.0,
+        "urgent": false
+      }
+    },
+    {
+      "id": "old-lawsuit",
+      "group": "looks urgent, is not",
+      "narrative": "I read about a lawsuit against another bank in the news. My own problem is small: my credit report shows a card I closed in 2019 as still open.",
+      "product": "Credit card",
+      "issue": "Closing your account",
+      "expected": {
+        "topic": "credit reporting",
+        "amount": null,
+        "urgent": false
+      }
+    },
+    {
+      "id": "very-vague",
+      "group": "too little detail",
+      "narrative": "I am not happy with this company. Things were better before. Please look into it for me.",
+      "product": "Checking or savings account",
+      "issue": "Managing an account",
+      "expected": {
+        "topic": "other",
+        "amount": null,
+        "urgent": false
+      }
+    }
+  ]
+}
